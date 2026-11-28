@@ -3,8 +3,7 @@ name: Build APKs
 on:
   push:
     branches:
-      - main
-      - master
+      - '**'
   workflow_dispatch:
 
 permissions:
@@ -320,13 +319,6 @@ jobs:
           echo "build_kind=$BUILD_KIND" >> $GITHUB_OUTPUT
           echo "Prepared release asset ($BUILD_KIND) at: $DEST_PATH"
 
-      - name: Upload APK build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.prepare_asset.outputs.asset_name }}
-          path: ${{ steps.prepare_asset.outputs.asset_path }}
-          if-no-files-found: error
-
       - name: Publish APK to GitHub Releases
         id: publish_release
         env:
@@ -400,6 +392,6 @@ jobs:
             fi
             echo "- **Status:** Published to GitHub Releases (Marked as Latest)" >> $GITHUB_STEP_SUMMARY
           else
-            echo "- **Status:** Failed to publish to GitHub Releases (Available under Actions Artifacts)" >> $GITHUB_STEP_SUMMARY
+            echo "- **Status:** Failed to publish to GitHub Releases" >> $GITHUB_STEP_SUMMARY
             echo "> **Note:** To enable automatic GitHub Release publishing, verify that **Settings -> Actions -> General -> Workflow permissions** is set to **Read and write permissions**." >> $GITHUB_STEP_SUMMARY
           fi

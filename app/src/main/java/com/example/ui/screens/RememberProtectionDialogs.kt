@@ -26,6 +26,7 @@ private val PACKAGE_OPTIONS = listOf(
     "com.miui.securitycenter",
     "com.miui.home",
     "miui.systemui.plugin",
+    "com.android.systemui",
     "Custom Package Name"
 )
 
@@ -81,7 +82,7 @@ fun AddTargetDialog(
     var packageOption by remember { mutableStateOf("com.android.settings") }
     var customPackage by remember { mutableStateOf("") }
     var pkgExpanded by remember { mutableStateOf(false) }
-    var eventType by remember { mutableStateOf("Blank") }
+    var eventType by remember { mutableStateOf("Type View Click") }
     var evtExpanded by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
 

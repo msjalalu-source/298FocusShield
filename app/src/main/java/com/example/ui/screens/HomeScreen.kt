@@ -59,12 +59,31 @@ private val HomeCyanText = Color(0xFF22D3EE)
 
 private val HomeHeaderGradient = Brush.verticalGradient(listOf(CardDark, BgDark))
 
+private const val KEY_FIRST_LAUNCH_DAY = "first_launch_epoch_day"
+
 @Composable
 fun HomeScreen(
     uiState: MainUiState,
     viewModel: MainViewModel
 ) {
     val context = LocalContext.current
+
+    val todayEpochDay = remember {
+        val now = System.currentTimeMillis()
+        (now + java.util.TimeZone.getDefault().getOffset(now)) / 86_400_000L
+    }
+    LaunchedEffect(Unit) {
+        try {
+            val repo = AppRepository.getInstance(context)
+            if (repo.getSetting(KEY_FIRST_LAUNCH_DAY).isNullOrBlank()) {
+                repo.setSetting(KEY_FIRST_LAUNCH_DAY, todayEpochDay.toString())
+            }
+        } catch (_: Exception) {}
+    }
+    val daysRunning = remember(uiState.settingsMap, todayEpochDay) {
+        val first = uiState.settingsMap[KEY_FIRST_LAUNCH_DAY]?.toLongOrNull()
+        if (first == null) 1 else maxOf(1L, todayEpochDay - first + 1L).toInt()
+    }
 
     val onNavigateRemember = remember(viewModel) {
         { viewModel.navigateTo(ScreenDestination.REMEMBER_PROTECTION) }
@@ -167,7 +186,7 @@ fun HomeScreen(
         ) {
             // 1. Top Header with Deep Blue Gradient
             item(key = "top_header") {
-                HomeTopHeader()
+                HomeTopHeader(daysRunning)
             }
 
             // 2. Main Content status card
@@ -297,7 +316,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeTopHeader() {
+private fun HomeTopHeader(daysRunning: Int = 1) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -326,7 +345,7 @@ private fun HomeTopHeader() {
 
             Spacer(modifier = Modifier.width(14.dp))
 
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Focus Shield",
                     fontSize = 22.sp,
@@ -339,6 +358,29 @@ private fun HomeTopHeader() {
                     text = "Stay Safe. Stay Focused.",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Normal,
+                    color = Color.White.copy(alpha = 0.85f)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                    .testTag("days_running_badge"),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = daysRunning.toString(),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Text(
+                    text = if (daysRunning == 1) "day" else "days",
+                    fontSize = 11.sp,
                     color = Color.White.copy(alpha = 0.85f)
                 )
             }

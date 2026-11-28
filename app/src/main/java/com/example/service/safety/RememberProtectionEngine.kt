@@ -521,6 +521,39 @@ object RememberProtectionEngine {
             }
         }
 
+        // 3. Fallback: clicked node has no own label, so look inside its children (depth 3)
+        val srcNode = try { event.source } catch (_: Exception) { null }
+        if (srcNode != null) {
+            try {
+                val ownEmpty = srcNode.text.isNullOrEmpty() && srcNode.contentDescription.isNullOrEmpty()
+                if (ownEmpty && childLabelMatches(srcNode, navigationPath, 3)) {
+                    return true
+                }
+            } catch (_: Exception) {
+            } finally {
+                try { srcNode.recycle() } catch (_: Exception) {}
+            }
+        }
+
+        return false
+    }
+
+    private fun childLabelMatches(node: AccessibilityNodeInfo, navigationPath: String, depth: Int): Boolean {
+        if (depth <= 0) return false
+        val count = try { node.childCount } catch (_: Exception) { 0 }
+        for (i in 0 until count) {
+            val child = try { node.getChild(i) } catch (_: Exception) { null } ?: continue
+            try {
+                val t = child.text?.toString()?.trim().orEmpty()
+                if (t.isNotEmpty() && matchesNavigationPath(t, navigationPath)) return true
+                val d = child.contentDescription?.toString()?.trim().orEmpty()
+                if (d.isNotEmpty() && matchesNavigationPath(d, navigationPath)) return true
+                if (childLabelMatches(child, navigationPath, depth - 1)) return true
+            } catch (_: Exception) {
+            } finally {
+                try { child.recycle() } catch (_: Exception) {}
+            }
+        }
         return false
     }
 
