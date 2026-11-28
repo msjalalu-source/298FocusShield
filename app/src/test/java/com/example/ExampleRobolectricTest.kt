@@ -305,8 +305,9 @@ class ExampleRobolectricTest {
         assertTrue("Custom target must be preserved", decoded.any { it.id == "custom_user_target" })
         assertTrue("Target 2 must be preserved", decoded.any { it.id == "default_remember_target_2" })
         assertTrue("Target 14 must be preserved", decoded.any { it.id == "default_remember_target_14" })
-        assertEquals("Target count must match defaults (14) + custom (1)", AppRepository.DEFAULT_REMEMBER_TARGETS.size + 1, decoded.size)
-        assertEquals("Default targets count must be exactly 14", 14, AppRepository.DEFAULT_REMEMBER_TARGETS.size)
+        assertTrue("Target 19 must be preserved", decoded.any { it.id == "default_remember_target_19" })
+        assertEquals("Target count must match defaults (16) + custom (1)", AppRepository.DEFAULT_REMEMBER_TARGETS.size + 1, decoded.size)
+        assertEquals("Default targets count must be exactly 16", 16, AppRepository.DEFAULT_REMEMBER_TARGETS.size)
 
         // 10. Verify validation prevents recreation of both targets
         val forbiddenTargetA = com.example.service.safety.SavedProtectionTarget(

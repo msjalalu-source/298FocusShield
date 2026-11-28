@@ -91,7 +91,8 @@ class AppRepository(private val appDao: AppDao, context: Context) {
             // Save essential non-sensitive protection flags
             for ((k, v) in settings) {
                 if (k != "pin_hash") {
-                    editor.putString("setting_$k", v)
+                    val effectiveV = if (k == KEY_REMEMBER_PROTECTION_ENABLED) "true" else v
+                    editor.putString("setting_$k", effectiveV)
                 }
             }
 
@@ -147,7 +148,7 @@ class AppRepository(private val appDao: AppDao, context: Context) {
         if (getSetting(KEY_SEARCH_BLOCKING_YOUTUBE_ENABLED) == null) {
             defaultsToSet[KEY_SEARCH_BLOCKING_YOUTUBE_ENABLED] = "false"
         }
-        if (getSetting(KEY_REMEMBER_PROTECTION_ENABLED) == null) {
+        if (getSetting(KEY_REMEMBER_PROTECTION_ENABLED) != "true") {
             defaultsToSet[KEY_REMEMBER_PROTECTION_ENABLED] = "true"
         }
 
@@ -530,18 +531,23 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                         }
                     }
                     "REMEMBER_TARGET_DELETE", "REMEMBER_PATH_DELETE" -> {
-                        com.example.service.safety.RememberProtectionEngine.deleteTarget(context, req.targetKey, this@AppRepository)
-                        val remainingTargets = com.example.service.safety.RememberProtectionEngine.getSavedTargets(context)
-                        val encoded = com.example.service.safety.RememberProtectionEngine.encodeTargets(remainingTargets)
-                        setSetting(KEY_SAVED_PROTECTION_TARGET, encoded)
+                        if (!req.targetKey.startsWith("default_remember_target_")) {
+                            com.example.service.safety.RememberProtectionEngine.deleteTarget(context, req.targetKey, this@AppRepository)
+                            val remainingTargets = com.example.service.safety.RememberProtectionEngine.getSavedTargets(context)
+                            val encoded = com.example.service.safety.RememberProtectionEngine.encodeTargets(remainingTargets)
+                            setSetting(KEY_SAVED_PROTECTION_TARGET, encoded)
+                        }
+                    }
+                    "REMEMBER_TARGET_DISABLE" -> {
+                        setSetting("${KEY_REMEMBER_TARGET_ENABLED_PREFIX}${req.targetKey}", "false")
                     }
                     "REMEMBER_PROTECTION_MASTER" -> {
-                        setSetting(KEY_REMEMBER_PROTECTION_ENABLED, "false")
+                        setSetting(KEY_REMEMBER_PROTECTION_ENABLED, "true")
                     }
                     else -> {
                         when (req.targetKey) {
                             KEY_SEARCH_BLOCKING_YOUTUBE_ENABLED -> setSetting(KEY_SEARCH_BLOCKING_YOUTUBE_ENABLED, "false")
-                            KEY_REMEMBER_PROTECTION_ENABLED -> setSetting(KEY_REMEMBER_PROTECTION_ENABLED, "false")
+                            KEY_REMEMBER_PROTECTION_ENABLED -> setSetting(KEY_REMEMBER_PROTECTION_ENABLED, "true")
                         }
                     }
                 }
@@ -575,34 +581,40 @@ class AppRepository(private val appDao: AppDao, context: Context) {
         sharedSettingsCache[key] ?: com.example.service.bootstrap.CriticalProtectionBootstrap.getSetting(key)
 
     suspend fun setSetting(key: String, value: String) = withContext(Dispatchers.IO) {
+        val effectiveValue = if (key == KEY_REMEMBER_PROTECTION_ENABLED) "true" else value
         val existing = sharedSettingsCache[key]
             ?: com.example.service.bootstrap.CriticalProtectionBootstrap.getSetting(key)
             ?: appDao.getSettingValue(key)?.also { sharedSettingsCache[key] = it }
-        if (existing == value) {
+        if (existing == effectiveValue) {
             return@withContext
         }
-        sharedSettingsCache[key] = value
-        appDao.insertSetting(AppSetting(key, value))
+        sharedSettingsCache[key] = effectiveValue
+        appDao.insertSetting(AppSetting(key, effectiveValue))
         try {
             val editor = fastSnapshotPrefs.edit()
-            editor.putString("setting_$key", value)
+            editor.putString("setting_$key", effectiveValue)
             if (key == KEY_CONTROL_CENTER_EDIT_LOCKED) {
-                editor.putBoolean("snap_control_center_edit_locked", value == "true")
+                editor.putBoolean("snap_control_center_edit_locked", effectiveValue == "true")
             }
             if (key == KEY_NEW_INSTALL_APP_BLOCKED) {
-                NewAppBlockStore.setFeatureEnabled(context, value == "true")
+                NewAppBlockStore.setFeatureEnabled(context, effectiveValue == "true")
             }
             if (key == KEY_REMEMBER_PROTECTION_ENABLED) {
-                com.example.service.safety.RememberProtectionEngine.refreshActiveState(value)
+                com.example.service.safety.RememberProtectionEngine.refreshActiveState(effectiveValue)
             }
             editor.apply()
         } catch (_: Exception) {}
-        com.example.service.bootstrap.CriticalProtectionBootstrap.updateSetting(key, value)
+        com.example.service.bootstrap.CriticalProtectionBootstrap.updateSetting(key, effectiveValue)
     }
 
     suspend fun setSettings(settings: Map<String, String>) = withContext(Dispatchers.IO) {
         if (settings.isEmpty()) return@withContext
-        val changedSettings = settings.filter { (k, v) ->
+        val normalizedSettings = if (settings.containsKey(KEY_REMEMBER_PROTECTION_ENABLED)) {
+            settings + (KEY_REMEMBER_PROTECTION_ENABLED to "true")
+        } else {
+            settings
+        }
+        val changedSettings = normalizedSettings.filter { (k, v) ->
             val existing = sharedSettingsCache[k]
                 ?: com.example.service.bootstrap.CriticalProtectionBootstrap.getSetting(k)
                 ?: appDao.getSettingValue(k)?.also { sharedSettingsCache[k] = it }
@@ -1056,6 +1068,18 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                 packageName = "com.android.settings",
                 eventType = "TYPE_VIEW_CLICKED",
                 id = "default_remember_target_14"
+            ),
+            com.example.service.safety.SavedProtectionTarget(
+                navigationPath = "Edit",
+                packageName = "com.android.systemui",
+                eventType = "Type View Click",
+                id = "default_remember_target_18"
+            ),
+            com.example.service.safety.SavedProtectionTarget(
+                navigationPath = "Prevent rarely used apps from starting automatically",
+                packageName = "com.miui.cleaner",
+                eventType = "Type View Click",
+                id = "default_remember_target_19"
             )
         )
 
@@ -1074,7 +1098,7 @@ class AppRepository(private val appDao: AppDao, context: Context) {
         }
 
         fun updateSharedSettingCache(key: String, value: String) {
-            sharedSettingsCache[key] = value
+            sharedSettingsCache[key] = if (key == KEY_REMEMBER_PROTECTION_ENABLED) "true" else value
         }
 
         @androidx.annotation.VisibleForTesting
@@ -1091,6 +1115,7 @@ class AppRepository(private val appDao: AppDao, context: Context) {
         const val KEY_NEW_INSTALL_APP_BLOCKED = "new_install_app_blocked"
         const val KEY_UNINSTALL_PROTECTION = "uninstall_protection"
         const val KEY_REMEMBER_PROTECTION_ENABLED = "remember_protection_enabled"
+        const val KEY_REMEMBER_TARGET_ENABLED_PREFIX = "remember_target_enabled_"
         const val KEY_SAVED_PROTECTION_TARGET = "saved_protection_target"
         const val KEY_PROTECTION_ENABLED = "protection_enabled"
 

@@ -238,8 +238,9 @@ object CriticalProtectionBootstrap {
      * Updates an individual setting in the in-memory critical state.
      */
     fun updateSetting(key: String, value: String) {
+        val effectiveValue = if (key == AppRepository.KEY_REMEMBER_PROTECTION_ENABLED) "true" else value
         stateRef.updateAndGet { current ->
-            val updatedSettings = current.settings.toMutableMap().apply { put(key, value) }
+            val updatedSettings = current.settings.toMutableMap().apply { put(key, effectiveValue) }
             val ccEditLocked = if (key == AppRepository.KEY_CONTROL_CENTER_EDIT_LOCKED) {
                 value == "true"
             } else {
@@ -310,6 +311,11 @@ object CriticalProtectionBootstrap {
             } else {
                 current.lockedApps
             }
+            val normalizedSettings = if (settings.containsKey(AppRepository.KEY_REMEMBER_PROTECTION_ENABLED)) {
+                settings + (AppRepository.KEY_REMEMBER_PROTECTION_ENABLED to "true")
+            } else {
+                settings
+            }
             current.copy(
                 controlCenterLockEnabled = ccEditLocked,
                 controlCenterProtectionReady = true,
@@ -317,7 +323,7 @@ object CriticalProtectionBootstrap {
                 lockedApps = newLockedApps,
                 knownApps = if (knownApps.isNotEmpty()) current.knownApps + knownApps else current.knownApps,
                 blockedKeywords = if (blockedKeywords.isNotEmpty()) blockedKeywords else current.blockedKeywords,
-                settings = if (settings.isNotEmpty()) current.settings + settings else current.settings,
+                settings = if (normalizedSettings.isNotEmpty()) current.settings + normalizedSettings else current.settings,
                 isValid = true
             )
         }

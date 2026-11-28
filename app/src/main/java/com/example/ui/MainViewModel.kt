@@ -472,12 +472,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteSavedProtectionTarget(targetId: String) {
+        if (targetId.startsWith("default_remember_target_")) return
         viewModelScope.launch {
             val existing = uiState.value.unlockRequests.find {
                 (it.targetType == "REMEMBER_TARGET_DELETE" || it.targetType == "REMEMBER_PATH_DELETE") && it.targetKey == targetId
             }
             if (existing == null) {
                 repository.createUnlockRequest("REMEMBER_TARGET_DELETE", targetId)
+            }
+        }
+    }
+
+    fun toggleRememberTarget(targetId: String, currentState: Boolean) {
+        if (!targetId.startsWith("default_remember_target_")) return
+        viewModelScope.launch {
+            val existing = uiState.value.unlockRequests.find {
+                it.targetType == "REMEMBER_TARGET_DISABLE" && it.targetKey == targetId
+            }
+            if (currentState) {
+                if (existing == null) {
+                    repository.createUnlockRequest("REMEMBER_TARGET_DISABLE", targetId)
+                }
+            } else {
+                if (existing != null) {
+                    repository.deleteUnlockRequest(existing.id)
+                }
+                repository.setSetting("${AppRepository.KEY_REMEMBER_TARGET_ENABLED_PREFIX}$targetId", "true")
             }
         }
     }
@@ -494,21 +514,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.targetType == "REMEMBER_PROTECTION_MASTER" ||
                         it.targetKey == AppRepository.KEY_REMEMBER_PROTECTION_ENABLED
             }
-            if (currentState) {
-                // User requests to turn OFF:
-                // Do NOT disable immediately. Protection remains active/ON during the 12-hour cooldown.
-                // Start existing 12-hour delayed unlock timer if not already running.
-                if (existing == null) {
-                    repository.createUnlockRequest("REMEMBER_PROTECTION_MASTER", AppRepository.KEY_REMEMBER_PROTECTION_ENABLED)
-                }
-            } else {
-                // User requests to turn ON (or cancel deactivation):
-                // Instantly re-enable and clear any pending unlock request
-                if (existing != null) {
-                    repository.deleteUnlockRequest(existing.id)
-                }
-                repository.setSetting(AppRepository.KEY_REMEMBER_PROTECTION_ENABLED, "true")
+            if (existing != null) {
+                repository.deleteUnlockRequest(existing.id)
             }
+            repository.setSetting(AppRepository.KEY_REMEMBER_PROTECTION_ENABLED, "true")
         }
     }
 

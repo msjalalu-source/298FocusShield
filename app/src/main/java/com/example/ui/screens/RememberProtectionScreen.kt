@@ -29,8 +29,8 @@ import com.example.ui.InlineUnlockTimer
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
 import com.example.ui.components.StandardCardSurface
+import com.example.ui.components.StatusBadge
 import com.example.ui.components.SubScreenTopBar
-import com.example.ui.components.standardSwitchColors
 import com.example.ui.theme.*
 
 /**
@@ -60,6 +60,12 @@ fun RememberProtectionScreen(
             .associateBy { it.targetKey }
     }
 
+    val pendingDisableRequestsMap = remember(uiState.unlockRequests) {
+        uiState.unlockRequests
+            .filter { it.targetType == "REMEMBER_TARGET_DISABLE" }
+            .associateBy { it.targetKey }
+    }
+
     val listState = rememberLazyListState()
 
     LaunchedEffect(uiState.selectedRememberTargetId, rememberedTargets) {
@@ -70,11 +76,6 @@ fun RememberProtectionScreen(
                 if (idx >= 0) listState.animateScrollToItem(idx + 1)
             }
         }
-    }
-
-    val isRememberEnabled = uiState.settingsMap[AppRepository.KEY_REMEMBER_PROTECTION_ENABLED] != "false"
-    val masterUnlockReq = uiState.unlockRequests.find {
-        it.targetType == "REMEMBER_PROTECTION_MASTER" || it.targetKey == AppRepository.KEY_REMEMBER_PROTECTION_ENABLED
     }
 
     LazyColumn(
@@ -94,36 +95,23 @@ fun RememberProtectionScreen(
                         Icon(
                             imageVector = Icons.Default.Shield,
                             contentDescription = null,
-                            tint = if (isRememberEnabled) EmeraldGreenLight else TextSecondary,
+                            tint = EmeraldGreenLight,
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(stringResource(R.string.title_remember_protection), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                             Text(
-                                text = when {
-                                    !isRememberEnabled -> "Remember Protection is disabled"
-                                    masterUnlockReq != null -> "Deactivation countdown in progress (10h)"
-                                    else -> "Remember Protection is active"
-                                },
+                                text = "Remember Protection is active",
                                 fontSize = 12.sp,
                                 color = TextSecondary
                             )
                         }
-                        Switch(
-                            checked = isRememberEnabled,
-                            onCheckedChange = { viewModel.toggleRememberProtectionMaster(isRememberEnabled) },
-                            colors = standardSwitchColors(),
-                            modifier = Modifier.testTag("toggle_remember_protection_master")
-                        )
-                    }
-
-                    if (masterUnlockReq != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        InlineUnlockTimer(
-                            unlockAtTime = masterUnlockReq.unlockAtTime,
-                            onCancel = { viewModel.cancelUnlockRequest(masterUnlockReq.id) },
-                            onTimerExpired = { viewModel.checkAndProcessUnlockRequests() }
+                        StatusBadge(
+                            text = "ON",
+                            textColor = EmeraldGreenLight,
+                            containerColor = EmeraldGreen.copy(alpha = 0.2f),
+                            modifier = Modifier.testTag("status_remember_protection_master")
                         )
                     }
                 }
@@ -163,13 +151,20 @@ fun RememberProtectionScreen(
             items = rememberedTargets,
             key = { index, item -> "remember_target_${item.id.ifEmpty { index.toString() }}" }
         ) { _, target ->
+            val isPreset = target.id.startsWith("default_remember_target_")
+            val isTargetEnabled = uiState.settingsMap["${AppRepository.KEY_REMEMBER_TARGET_ENABLED_PREFIX}${target.id}"] != "false"
             RememberTargetRow(
                 target = target,
                 isSelected = target.id == uiState.selectedRememberTargetId,
+                isPreset = isPreset,
+                isEnabled = isTargetEnabled,
                 pendingDeleteReq = pendingDeleteRequestsMap[target.id],
+                pendingDisableReq = pendingDisableRequestsMap[target.id],
                 onClick = { focusedTargetForDetails = target },
-                onDeleteClick = { targetToDelete = target },
+                onDeleteClick = { if (!isPreset) targetToDelete = target },
+                onToggleClick = { viewModel.toggleRememberTarget(target.id, isTargetEnabled) },
                 onCancelDelete = { viewModel.cancelUnlockRequest(it) },
+                onCancelDisable = { viewModel.cancelUnlockRequest(it) },
                 onTimerExpired = { viewModel.checkAndProcessUnlockRequests() }
             )
         }
@@ -197,24 +192,27 @@ fun RememberProtectionScreen(
     }
 
     targetToDelete?.let { target ->
-        DeleteTargetDialog(
-            target = target,
-            onDismiss = { targetToDelete = null },
-            onConfirm = {
-                viewModel.deleteSavedProtectionTarget(it.id)
-                targetToDelete = null
-            }
-        )
+        if (!target.id.startsWith("default_remember_target_")) {
+            DeleteTargetDialog(
+                target = target,
+                onDismiss = { targetToDelete = null },
+                onConfirm = {
+                    viewModel.deleteSavedProtectionTarget(it.id)
+                    targetToDelete = null
+                }
+            )
+        }
     }
 
     focusedTargetForDetails?.let { target ->
+        val isPreset = target.id.startsWith("default_remember_target_")
         TargetDetailsDialog(
             target = target,
             onDismiss = {
                 focusedTargetForDetails = null
                 viewModel.clearSelectedRememberTarget()
             },
-            onDeleteRequest = { toDelete ->
+            onDeleteRequest = if (isPreset) null else { toDelete ->
                 focusedTargetForDetails = null
                 targetToDelete = toDelete
                 viewModel.clearSelectedRememberTarget()

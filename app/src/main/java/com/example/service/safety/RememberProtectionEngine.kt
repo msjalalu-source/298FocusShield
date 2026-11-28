@@ -133,7 +133,28 @@ object RememberProtectionEngine {
      * Refreshes the cached active state when settings change.
      */
     fun refreshActiveState(settingValue: String?) {
-        cachedActiveState = settingValue?.equals("true", ignoreCase = true) ?: true
+        cachedActiveState = true
+    }
+
+    fun isTargetEnabled(context: Context?, targetId: String, repository: AppRepository? = null): Boolean {
+        val key = "${AppRepository.KEY_REMEMBER_TARGET_ENABLED_PREFIX}$targetId"
+        val setting = repository?.getSettingDirect(key)
+            ?: context?.let {
+                try {
+                    AppRepository.getInstance(it).getSettingDirect(key)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            ?: CriticalProtectionBootstrap.getSetting(key)
+            ?: context?.let {
+                try {
+                    AppRepository.getDeviceProtectedPrefs(it).getString("setting_$key", null)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        return setting != "false"
     }
 
     /**
@@ -464,6 +485,7 @@ object RememberProtectionEngine {
         targetId: String,
         repository: AppRepository? = null
     ): Boolean {
+        if (targetId.startsWith("default_remember_target_")) return false
         val current = getSavedTargets(context).toMutableList()
         val removed = current.removeAll { it.id == targetId }
         if (removed) {
@@ -604,6 +626,11 @@ object RememberProtectionEngine {
         val eventPkg = event.packageName?.toString()?.trim().orEmpty()
 
         for (target in candidateTargets) {
+            if (target.id.startsWith("default_remember_target_") &&
+                !isTargetEnabled(context.context, target.id, repository)
+            ) {
+                continue
+            }
             // Condition 1: Package Name MATCH
             val targetPkg = target.trimmedPackageName
             val pkgMatches = targetPkg.equals(incomingCleanPkg, ignoreCase = true) &&

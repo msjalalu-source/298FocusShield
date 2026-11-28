@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.UnlockRequest
 import com.example.service.safety.SavedProtectionTarget
 import com.example.ui.InlineUnlockTimer
+import com.example.ui.components.standardSwitchColors
 import com.example.ui.theme.*
 
 val SavedProtectionTarget.displayName: String
@@ -35,10 +36,15 @@ val SavedProtectionTarget.displayEventType: String
 fun RememberTargetRow(
     target: SavedProtectionTarget,
     isSelected: Boolean,
+    isPreset: Boolean,
+    isEnabled: Boolean,
     pendingDeleteReq: UnlockRequest?,
+    pendingDisableReq: UnlockRequest?,
     onClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onToggleClick: () -> Unit,
     onCancelDelete: (Int) -> Unit,
+    onCancelDisable: (Int) -> Unit,
     onTimerExpired: () -> Unit
 ) {
     Surface(
@@ -47,22 +53,35 @@ fun RememberTargetRow(
         border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) Color(0xFF38BDF8) else CardBorderDark),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("saved_path_card_${target.id}")
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Shield, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(target.displayName, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${target.packageName} · ${target.displayEventType}", fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (pendingDeleteReq != null) {
-                InlineUnlockTimer(pendingDeleteReq.unlockAtTime, { onCancelDelete(pendingDeleteReq.id) }, onTimerExpired, "10h")
-            } else {
-                IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp).testTag("delete_path_button_${target.id}")) {
-                    Icon(Icons.Default.DeleteOutline, "Delete", tint = Color(0xFFEF4444).copy(alpha = 0.85f), modifier = Modifier.size(17.dp))
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Shield, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(target.displayName, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (isPreset && !isEnabled) TextMuted else TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${target.packageName} · ${target.displayEventType}", fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (isPreset) {
+                    Switch(
+                        checked = isEnabled,
+                        onCheckedChange = { onToggleClick() },
+                        colors = standardSwitchColors(),
+                        modifier = Modifier.testTag("toggle_remember_target_${target.id}")
+                    )
+                } else if (pendingDeleteReq != null) {
+                    InlineUnlockTimer(pendingDeleteReq.unlockAtTime, { onCancelDelete(pendingDeleteReq.id) }, onTimerExpired, "10h")
+                } else {
+                    IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp).testTag("delete_path_button_${target.id}")) {
+                        Icon(Icons.Default.DeleteOutline, "Delete", tint = Color(0xFFEF4444).copy(alpha = 0.85f), modifier = Modifier.size(17.dp))
+                    }
+                }
+            }
+            if (isPreset && pendingDisableReq != null) {
+                Spacer(Modifier.height(6.dp))
+                InlineUnlockTimer(pendingDisableReq.unlockAtTime, { onCancelDisable(pendingDisableReq.id) }, onTimerExpired, "10h")
             }
         }
     }

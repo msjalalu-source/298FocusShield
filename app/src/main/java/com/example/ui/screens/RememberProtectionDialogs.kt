@@ -27,6 +27,7 @@ private val PACKAGE_OPTIONS = listOf(
     "com.miui.home",
     "miui.systemui.plugin",
     "com.android.systemui",
+    "com.miui.cleaner",
     "Custom Package Name"
 )
 
@@ -169,8 +170,9 @@ fun DeleteTargetDialog(
 fun TargetDetailsDialog(
     target: SavedProtectionTarget,
     onDismiss: () -> Unit,
-    onDeleteRequest: (SavedProtectionTarget) -> Unit
+    onDeleteRequest: ((SavedProtectionTarget) -> Unit)?
 ) {
+    val isPreset = target.id.startsWith("default_remember_target_")
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = CardDark, shape = RoundedCornerShape(14.dp),
         title = { Text(target.displayName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary) },
@@ -181,7 +183,9 @@ fun TargetDetailsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onDeleteRequest(target) }) { Text(stringResource(R.string.btn_delete_12h_unlock), color = Color(0xFFEF4444)) }
+            if (!isPreset && onDeleteRequest != null) {
+                TextButton(onClick = { onDeleteRequest(target) }) { Text(stringResource(R.string.btn_delete_12h_unlock), color = Color(0xFFEF4444)) }
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.btn_close), color = TextMuted) }
