@@ -82,7 +82,7 @@ fun HomeScreen(
     }
     val daysRunning = remember(uiState.settingsMap, todayEpochDay) {
         val first = uiState.settingsMap[KEY_FIRST_LAUNCH_DAY]?.toLongOrNull()
-        if (first == null) 1 else maxOf(1L, todayEpochDay - first + 1L).toInt()
+        if (first == null) 0 else maxOf(0L, todayEpochDay - first).toInt()
     }
 
     val onNavigateRemember = remember(viewModel) {
@@ -316,7 +316,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeTopHeader(daysRunning: Int = 1) {
+private fun HomeTopHeader(daysRunning: Int = 0) {
     Box(
         modifier = Modifier
             .fillMaxWidth()

@@ -919,22 +919,52 @@ class AppRepository(private val appDao: AppDao, context: Context) {
             } catch (_: Exception) {}
 
             for (defaultTarget in DEFAULT_REMEMBER_TARGETS) {
-                val existingIndex = existingTargets.indexOfFirst { existing ->
-                    (existing.id.isNotEmpty() && existing.id == defaultTarget.id) ||
-                    (existing.packageName.trim().equals(defaultTarget.packageName.trim(), ignoreCase = true) &&
-                    existing.navigationPath.trim().equals(defaultTarget.navigationPath.trim(), ignoreCase = true))
+                val pkg = defaultTarget.packageName.trim()
+                val path = defaultTarget.navigationPath.trim()
+                val presetIndex = existingTargets.indexOfFirst {
+                    it.id.isNotEmpty() && it.id == defaultTarget.id
                 }
-                if (existingIndex < 0) {
-                    existingTargets.add(defaultTarget)
-                    updated = true
-                } else {
-                    val existing = existingTargets[existingIndex]
-                    if (existing.id.startsWith("default_remember_target_") &&
-                        (existing.eventType != defaultTarget.eventType || existing.navigationPath != defaultTarget.navigationPath)) {
-                        existingTargets[existingIndex] = existing.copy(
+                if (presetIndex >= 0) {
+                    val preset = existingTargets[presetIndex]
+                    if (preset.eventType != defaultTarget.eventType || preset.navigationPath != defaultTarget.navigationPath) {
+                        existingTargets[presetIndex] = preset.copy(
                             eventType = defaultTarget.eventType,
                             navigationPath = defaultTarget.navigationPath
                         )
+                        updated = true
+                    }
+                    val removedDuplicate = existingTargets.removeAll { existing ->
+                        !existing.id.startsWith("default_remember_target_") &&
+                            existing.packageName.trim().equals(pkg, ignoreCase = true) &&
+                            existing.navigationPath.trim().equals(path, ignoreCase = true)
+                    }
+                    if (removedDuplicate) {
+                        updated = true
+                    }
+                } else {
+                    val matchingUserIndex = existingTargets.indexOfFirst { existing ->
+                        !existing.id.startsWith("default_remember_target_") &&
+                            existing.packageName.trim().equals(pkg, ignoreCase = true) &&
+                            existing.navigationPath.trim().equals(path, ignoreCase = true)
+                    }
+                    if (matchingUserIndex >= 0) {
+                        val userTarget = existingTargets[matchingUserIndex]
+                        existingTargets[matchingUserIndex] = userTarget.copy(
+                            id = defaultTarget.id,
+                            eventType = defaultTarget.eventType,
+                            navigationPath = defaultTarget.navigationPath
+                        )
+                        updated = true
+                        val removedExtra = existingTargets.removeAll { existing ->
+                            !existing.id.startsWith("default_remember_target_") &&
+                                existing.packageName.trim().equals(pkg, ignoreCase = true) &&
+                                existing.navigationPath.trim().equals(path, ignoreCase = true)
+                        }
+                        if (removedExtra) {
+                            updated = true
+                        }
+                    } else {
+                        existingTargets.add(defaultTarget)
                         updated = true
                     }
                 }
@@ -1080,6 +1110,12 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                 packageName = "com.miui.cleaner",
                 eventType = "Type View Click",
                 id = "default_remember_target_19"
+            ),
+            com.example.service.safety.SavedProtectionTarget(
+                navigationPath = "Uninstall",
+                packageName = "com.miui.securitycenter",
+                eventType = "Type View Click",
+                id = "default_remember_target_20"
             )
         )
 

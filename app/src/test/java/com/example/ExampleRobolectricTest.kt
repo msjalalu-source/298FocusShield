@@ -306,8 +306,9 @@ class ExampleRobolectricTest {
         assertTrue("Target 2 must be preserved", decoded.any { it.id == "default_remember_target_2" })
         assertTrue("Target 14 must be preserved", decoded.any { it.id == "default_remember_target_14" })
         assertTrue("Target 19 must be preserved", decoded.any { it.id == "default_remember_target_19" })
-        assertEquals("Target count must match defaults (16) + custom (1)", AppRepository.DEFAULT_REMEMBER_TARGETS.size + 1, decoded.size)
-        assertEquals("Default targets count must be exactly 16", 16, AppRepository.DEFAULT_REMEMBER_TARGETS.size)
+        assertTrue("Target 20 must be preserved", decoded.any { it.id == "default_remember_target_20" })
+        assertEquals("Target count must match defaults (17) + custom (1)", AppRepository.DEFAULT_REMEMBER_TARGETS.size + 1, decoded.size)
+        assertEquals("Default targets count must be exactly 17", 17, AppRepository.DEFAULT_REMEMBER_TARGETS.size)
 
         // 10. Verify validation prevents recreation of both targets
         val forbiddenTargetA = com.example.service.safety.SavedProtectionTarget(
@@ -324,6 +325,41 @@ class ExampleRobolectricTest {
         )
         assertNotNull("Validation must reject Target A", com.example.service.safety.RememberProtectionEngine.validateTarget(forbiddenTargetA))
         assertNotNull("Validation must reject Target B", com.example.service.safety.RememberProtectionEngine.validateTarget(forbiddenTargetB))
+    }
+
+    @Test
+    fun testEnsureDefaultRememberTargetsConvertsMatchingUserTargetAndRemovesDuplicate() = runBlocking {
+        val userMatchFor20 = com.example.service.safety.SavedProtectionTarget(
+            navigationPath = "uninstall",
+            packageName = "COM.MIUI.SECURITYCENTER",
+            eventType = "Blank",
+            id = "user_custom_uninstall"
+        )
+        val userDuplicateFor19 = com.example.service.safety.SavedProtectionTarget(
+            navigationPath = "prevent rarely used apps from starting automatically",
+            packageName = "com.miui.cleaner",
+            eventType = "Blank",
+            id = "user_dup_19"
+        )
+        val preset19 = AppRepository.DEFAULT_REMEMBER_TARGETS.first { it.id == "default_remember_target_19" }
+        val seeded = listOf(userMatchFor20, userDuplicateFor19, preset19)
+        repository.setSetting(
+            AppRepository.KEY_SAVED_PROTECTION_TARGET,
+            com.example.service.safety.RememberProtectionEngine.encodeTargets(seeded)
+        )
+
+        repository.ensureDefaultRememberTargets()
+
+        val raw = repository.getSetting(AppRepository.KEY_SAVED_PROTECTION_TARGET)
+        val targets = com.example.service.safety.RememberProtectionEngine.decodeTargets(raw)
+        assertEquals(AppRepository.DEFAULT_REMEMBER_TARGETS.size, targets.size)
+        val converted20 = targets.find { it.id == "default_remember_target_20" }
+        assertNotNull(converted20)
+        assertEquals("Uninstall", converted20!!.navigationPath)
+        assertEquals("Type View Click", converted20.eventType)
+        assertFalse(targets.any { it.id == "user_custom_uninstall" })
+        assertFalse(targets.any { it.id == "user_dup_19" })
+        assertEquals(1, targets.count { it.id == "default_remember_target_19" })
     }
 }
 
