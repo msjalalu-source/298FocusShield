@@ -31,26 +31,24 @@ class RememberProtectionHandler(
         }
     }
 
-    private fun extractEventIdentity(event: AccessibilityEvent): String {
+    private fun extractEventIdentity(
+        event: AccessibilityEvent,
+        sourceNode: AccessibilityNodeInfo?
+    ): String {
         val eventText = if (!event.text.isNullOrEmpty()) event.text.joinToString(",") { it.toString().trim() } else ""
         val eventDesc = event.contentDescription?.toString()?.trim().orEmpty()
 
-        val (nodeViewId, nodeText, nodeDesc) = try {
-            val s = event.source
-            if (s != null) {
-                try {
-                    Triple(
-                        s.viewIdResourceName?.trim().orEmpty(),
-                        s.text?.toString()?.trim().orEmpty(),
-                        s.contentDescription?.toString()?.trim().orEmpty()
-                    )
-                } finally {
-                    try { s.recycle() } catch (_: Exception) {}
-                }
-            } else {
+        val (nodeViewId, nodeText, nodeDesc) = if (sourceNode != null) {
+            try {
+                Triple(
+                    sourceNode.viewIdResourceName?.trim().orEmpty(),
+                    sourceNode.text?.toString()?.trim().orEmpty(),
+                    sourceNode.contentDescription?.toString()?.trim().orEmpty()
+                )
+            } catch (_: Exception) {
                 Triple("", "", "")
             }
-        } catch (_: Exception) {
+        } else {
             Triple("", "", "")
         }
 
@@ -61,10 +59,23 @@ class RememberProtectionHandler(
     }
 
     internal fun isDuplicateEvent(packageName: String, event: AccessibilityEvent): Boolean {
+        val sourceNode = try { event.source } catch (_: Exception) { null }
+        return try {
+            isDuplicateEvent(packageName, event, sourceNode)
+        } finally {
+            try { sourceNode?.recycle() } catch (_: Exception) {}
+        }
+    }
+
+    private fun isDuplicateEvent(
+        packageName: String,
+        event: AccessibilityEvent,
+        sourceNode: AccessibilityNodeInfo?
+    ): Boolean {
         val now = SystemClock.elapsedRealtime()
         val type = event.eventType
         val className = event.className?.toString() ?: ""
-        val identity = extractEventIdentity(event)
+        val identity = extractEventIdentity(event, sourceNode)
 
         val isDuplicate = (type == lastEventType &&
                 packageName == lastEventPackage &&
@@ -100,10 +111,6 @@ class RememberProtectionHandler(
         val ctx = contextProvider()
         if (!RememberProtectionEngine.isRememberProtectionActive(ctx.context)) return false
 
-        if (isDuplicateEvent(packageName, event)) {
-            return false
-        }
-
         val safetyContext = SafetyProtectionContext(
             context = ctx.context,
             identity = FocusShieldIdentity.fromContext(ctx.context),
@@ -112,12 +119,22 @@ class RememberProtectionHandler(
         )
 
         try {
-            val decision = RememberProtectionEngine.evaluate(
-                packageName = packageName,
-                event = event,
-                rootSupplier = rootSupplier,
-                context = safetyContext
-            )
+            val decision: SafetyProtectionDecision
+            val sourceNode = try { event.source } catch (_: Exception) { null }
+            try {
+                if (isDuplicateEvent(packageName, event, sourceNode)) {
+                    return false
+                }
+                decision = RememberProtectionEngine.evaluateWithSource(
+                    packageName = packageName,
+                    event = event,
+                    rootSupplier = rootSupplier,
+                    context = safetyContext,
+                    sourceNode = sourceNode
+                )
+            } finally {
+                try { sourceNode?.recycle() } catch (_: Exception) {}
+            }
 
             return when (decision) {
                 is SafetyProtectionDecision.Block -> {

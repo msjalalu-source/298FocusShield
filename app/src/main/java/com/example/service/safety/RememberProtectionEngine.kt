@@ -102,6 +102,18 @@ object RememberProtectionEngine {
         candidatePackages = byPkg.keys
     }
 
+    fun isPermanentlyRemovedTarget(id: String, packageName: String, navigationPath: String): Boolean {
+        val cleanPkg = packageName.trim()
+        val cleanPath = navigationPath.trim()
+        return id == "default_remember_target_15" ||
+            id == "default_remember_target_16" ||
+            id == "default_remember_target_17" ||
+            (cleanPkg.equals("com.miui.home", ignoreCase = true) &&
+                cleanPath.equals("Parental controls", ignoreCase = true)) ||
+            (cleanPkg.equals("com.android.settings", ignoreCase = true) &&
+                cleanPath.equals("Digital Wellbeing & parental controls", ignoreCase = true))
+    }
+
     /**
      * Validation for adding targets: Navigation Path and Package Name are required.
      */
@@ -112,13 +124,7 @@ object RememberProtectionEngine {
         if (target.packageName.trim().isEmpty()) {
             return "Package name cannot be empty"
         }
-        if (target.id == "default_remember_target_15" ||
-            target.id == "default_remember_target_16" ||
-            target.id == "default_remember_target_17" ||
-            (target.packageName.trim().equals("com.miui.home", ignoreCase = true) &&
-             target.navigationPath.trim().equals("Parental controls", ignoreCase = true)) ||
-            (target.packageName.trim().equals("com.android.settings", ignoreCase = true) &&
-             target.navigationPath.trim().equals("Digital Wellbeing & parental controls", ignoreCase = true))) {
+        if (isPermanentlyRemovedTarget(target.id, target.packageName, target.navigationPath)) {
             return "Target is permanently removed and cannot be added"
         }
         return null
@@ -366,14 +372,7 @@ object RememberProtectionEngine {
                     }
                 }
                 if (pkg.isNotEmpty() && navPath.isNotEmpty()) {
-                    val isRemovedTarget = id == "default_remember_target_15" ||
-                        id == "default_remember_target_16" ||
-                        id == "default_remember_target_17" ||
-                        (pkg.equals("com.miui.home", ignoreCase = true) &&
-                         navPath.equals("Parental controls", ignoreCase = true)) ||
-                        (pkg.equals("com.android.settings", ignoreCase = true) &&
-                         navPath.equals("Digital Wellbeing & parental controls", ignoreCase = true))
-                    if (isRemovedTarget) {
+                    if (isPermanentlyRemovedTarget(id, pkg, navPath)) {
                         null
                     } else {
                         SavedProtectionTarget(
@@ -410,13 +409,7 @@ object RememberProtectionEngine {
         repository: AppRepository? = null
     ) {
         val sanitizedTargets = targets.filterNot {
-            it.id == "default_remember_target_15" ||
-            it.id == "default_remember_target_16" ||
-            it.id == "default_remember_target_17" ||
-            (it.packageName.trim().equals("com.miui.home", ignoreCase = true) &&
-             it.navigationPath.trim().equals("Parental controls", ignoreCase = true)) ||
-            (it.packageName.trim().equals("com.android.settings", ignoreCase = true) &&
-             it.navigationPath.trim().equals("Digital Wellbeing & parental controls", ignoreCase = true))
+            isPermanentlyRemovedTarget(it.id, it.packageName, it.navigationPath)
         }
         updateCachedTargets(sanitizedTargets)
         val encoded = encodeTargets(sanitizedTargets)
@@ -512,21 +505,30 @@ object RememberProtectionEngine {
         navigationPath: String
     ): Boolean {
         if (navigationPath.isEmpty()) return false
+        val s = try { event.source } catch (_: Exception) { null }
+        return try {
+            isNavigationPathMatching(event, navigationPath, s)
+        } finally {
+            try { s?.recycle() } catch (_: Exception) {}
+        }
+    }
+
+    private fun isNavigationPathMatching(
+        event: AccessibilityEvent,
+        navigationPath: String,
+        sourceNode: AccessibilityNodeInfo?
+    ): Boolean {
+        if (navigationPath.isEmpty()) return false
 
         // 1. Direct text / content description match on event source node
-        val s = try { event.source } catch (_: Exception) { null }
-        if (s != null) {
-            try {
-                val nodeText = s.text?.toString()?.trim().orEmpty()
-                if (nodeText.isNotEmpty() && matchesNavigationPath(nodeText, navigationPath)) {
-                    return true
-                }
-                val nodeDesc = s.contentDescription?.toString()?.trim().orEmpty()
-                if (nodeDesc.isNotEmpty() && matchesNavigationPath(nodeDesc, navigationPath)) {
-                    return true
-                }
-            } finally {
-                try { s.recycle() } catch (_: Exception) {}
+        if (sourceNode != null) {
+            val nodeText = sourceNode.text?.toString()?.trim().orEmpty()
+            if (nodeText.isNotEmpty() && matchesNavigationPath(nodeText, navigationPath)) {
+                return true
+            }
+            val nodeDesc = sourceNode.contentDescription?.toString()?.trim().orEmpty()
+            if (nodeDesc.isNotEmpty() && matchesNavigationPath(nodeDesc, navigationPath)) {
+                return true
             }
         }
 
@@ -544,17 +546,13 @@ object RememberProtectionEngine {
         }
 
         // 3. Fallback: clicked node has no own label, so look inside its children (depth 3)
-        val srcNode = try { event.source } catch (_: Exception) { null }
-        if (srcNode != null) {
+        if (sourceNode != null) {
             try {
-                val ownEmpty = srcNode.text.isNullOrEmpty() && srcNode.contentDescription.isNullOrEmpty()
-                if (ownEmpty && childLabelMatches(srcNode, navigationPath, 3)) {
+                val ownEmpty = sourceNode.text.isNullOrEmpty() && sourceNode.contentDescription.isNullOrEmpty()
+                if (ownEmpty && childLabelMatches(sourceNode, navigationPath, 3)) {
                     return true
                 }
-            } catch (_: Exception) {
-            } finally {
-                try { srcNode.recycle() } catch (_: Exception) {}
-            }
+            } catch (_: Exception) {}
         }
 
         return false
@@ -602,6 +600,45 @@ object RememberProtectionEngine {
         context: SafetyProtectionContext,
         effectiveActivity: String = "",
         repository: AppRepository? = null
+    ): SafetyProtectionDecision = evaluateInternal(
+        packageName = packageName,
+        event = event,
+        rootSupplier = rootSupplier,
+        context = context,
+        effectiveActivity = effectiveActivity,
+        repository = repository,
+        providedSourceNode = null,
+        hasProvidedSourceNode = false
+    )
+
+    internal fun evaluateWithSource(
+        packageName: String,
+        event: AccessibilityEvent,
+        rootSupplier: () -> AccessibilityNodeInfo? = { null },
+        context: SafetyProtectionContext,
+        effectiveActivity: String = "",
+        repository: AppRepository? = null,
+        sourceNode: AccessibilityNodeInfo?
+    ): SafetyProtectionDecision = evaluateInternal(
+        packageName = packageName,
+        event = event,
+        rootSupplier = rootSupplier,
+        context = context,
+        effectiveActivity = effectiveActivity,
+        repository = repository,
+        providedSourceNode = sourceNode,
+        hasProvidedSourceNode = true
+    )
+
+    private fun evaluateInternal(
+        packageName: String,
+        event: AccessibilityEvent,
+        rootSupplier: () -> AccessibilityNodeInfo? = { null },
+        context: SafetyProtectionContext,
+        effectiveActivity: String = "",
+        repository: AppRepository? = null,
+        providedSourceNode: AccessibilityNodeInfo?,
+        hasProvidedSourceNode: Boolean
     ): SafetyProtectionDecision {
         val incomingCleanPkg = packageName.trim()
         val incomingCleanPkgLower = incomingCleanPkg.lowercase()
@@ -625,44 +662,60 @@ object RememberProtectionEngine {
         }
         val eventPkg = event.packageName?.toString()?.trim().orEmpty()
 
-        for (target in candidateTargets) {
-            if (target.id.startsWith("default_remember_target_") &&
-                !isTargetEnabled(context.context, target.id, repository)
-            ) {
-                continue
-            }
-            // Condition 1: Package Name MATCH
-            val targetPkg = target.trimmedPackageName
-            val pkgMatches = targetPkg.equals(incomingCleanPkg, ignoreCase = true) &&
-                    (eventPkg.isEmpty() || targetPkg.equals(eventPkg, ignoreCase = true))
-            if (!pkgMatches) continue
+        var resolvedSource = hasProvidedSourceNode
+        var cachedSourceNode = providedSourceNode
+        var ownsSourceNode = false
 
-            // Condition 2: Event Type MATCH (cheap integer comparison first)
-            val targetEvtType = target.trimmedEventType
-            if (targetEvtType.isNotEmpty()) {
-                val expectedType = target.cachedParsedEventType
-                val matches = if (expectedType != null) {
-                    event.eventType == expectedType
-                } else {
-                    eventMatches(targetEvtType, event.eventType)
+        try {
+            for (target in candidateTargets) {
+                if (target.id.startsWith("default_remember_target_") &&
+                    !isTargetEnabled(context.context, target.id, repository)
+                ) {
+                    continue
                 }
-                if (!matches) continue
+                // Condition 1: Package Name MATCH
+                val targetPkg = target.trimmedPackageName
+                val pkgMatches = targetPkg.equals(incomingCleanPkg, ignoreCase = true) &&
+                        (eventPkg.isEmpty() || targetPkg.equals(eventPkg, ignoreCase = true))
+                if (!pkgMatches) continue
+
+                // Condition 2: Event Type MATCH (cheap integer comparison first)
+                val targetEvtType = target.trimmedEventType
+                if (targetEvtType.isNotEmpty()) {
+                    val expectedType = target.cachedParsedEventType
+                    val matches = if (expectedType != null) {
+                        event.eventType == expectedType
+                    } else {
+                        eventMatches(targetEvtType, event.eventType)
+                    }
+                    if (!matches) continue
+                }
+
+                // Condition 3: Navigation Path MATCH
+                val path = target.trimmedNavigationPath
+                if (path.isEmpty()) continue
+
+                if (!resolvedSource) {
+                    cachedSourceNode = try { event.source } catch (_: Exception) { null }
+                    resolvedSource = true
+                    ownsSourceNode = true
+                }
+
+                val isMatched = isNavigationPathMatching(event, path, cachedSourceNode)
+                if (!isMatched) continue
+
+                // All 3 universal conditions matched -> BLOCK
+                return SafetyProtectionDecision.Block(
+                    targetName = "Remember Protection",
+                    targetType = ProtectionTargetType.TARGET_SPECIFIC_CONTROL,
+                    reason = "Matched Remember Protection target: ${target.packageName} [${target.navigationPath}]",
+                    actionType = BlockActionType.INTERCEPT
+                )
             }
-
-            // Condition 3: Navigation Path MATCH
-            val path = target.trimmedNavigationPath
-            if (path.isEmpty()) continue
-
-            val isMatched = isNavigationPathMatching(event, path)
-            if (!isMatched) continue
-
-            // All 3 universal conditions matched -> BLOCK
-            return SafetyProtectionDecision.Block(
-                targetName = "Remember Protection",
-                targetType = ProtectionTargetType.TARGET_SPECIFIC_CONTROL,
-                reason = "Matched Remember Protection target: ${target.packageName} [${target.navigationPath}]",
-                actionType = BlockActionType.INTERCEPT
-            )
+        } finally {
+            if (ownsSourceNode) {
+                try { cachedSourceNode?.recycle() } catch (_: Exception) {}
+            }
         }
 
         return SafetyProtectionDecision.Allow("Saved target criteria not met")

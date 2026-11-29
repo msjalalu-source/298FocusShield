@@ -885,13 +885,11 @@ class AppRepository(private val appDao: AppDao, context: Context) {
             // Target A: "default_remember_target_15" / "default_remember_target_16" (Parental controls in com.miui.home)
             // Target B: "default_remember_target_17" (Digital Wellbeing & parental controls in com.android.settings)
             val removedLegacy = existingTargets.removeAll {
-                it.id == "default_remember_target_15" ||
-                it.id == "default_remember_target_16" ||
-                it.id == "default_remember_target_17" ||
-                (it.packageName.trim().equals("com.miui.home", ignoreCase = true) &&
-                 it.navigationPath.trim().equals("Parental controls", ignoreCase = true)) ||
-                (it.packageName.trim().equals("com.android.settings", ignoreCase = true) &&
-                 it.navigationPath.trim().equals("Digital Wellbeing & parental controls", ignoreCase = true))
+                com.example.service.safety.RememberProtectionEngine.isPermanentlyRemovedTarget(
+                    it.id,
+                    it.packageName,
+                    it.navigationPath
+                )
             }
             if (removedLegacy ||
                 raw.contains("default_remember_target_15") ||

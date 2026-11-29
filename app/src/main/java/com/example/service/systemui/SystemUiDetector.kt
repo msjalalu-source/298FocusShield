@@ -1,6 +1,7 @@
 package com.example.service.systemui
 
 import android.os.Build
+import com.example.util.OemUtils
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -26,12 +27,7 @@ object SystemUiDetector {
     )
 
     // Known device manufacturer flags
-    val isXiaomi: Boolean = run {
-        val man = Build.MANUFACTURER
-        val brand = Build.BRAND
-        man.contains("xiaomi", ignoreCase = true) || man.contains("redmi", ignoreCase = true) || man.contains("poco", ignoreCase = true) ||
-                brand.contains("xiaomi", ignoreCase = true) || brand.contains("redmi", ignoreCase = true) || brand.contains("poco", ignoreCase = true)
-    }
+    val isXiaomi: Boolean get() = OemUtils.isXiaomiDevice()
 
     val isSamsung: Boolean = run {
         val man = Build.MANUFACTURER
@@ -53,18 +49,12 @@ object SystemUiDetector {
         val cached = systemUiPackageCache[pkgStr]
         if (cached != null) return cached
 
-        val result = run {
-            // Fast path: Exact match against pre-compiled HashSet (Zero allocation)
-            if (SYSTEMUI_PACKAGES.contains(pkgStr)) return@run true
-            if (isSamsung && pkgStr == SEC_SYSTEMUI_PACKAGE) return@run true
-
-            // Fast check: Contains "systemui" without allocating lowercase string
-            if (pkgStr.contains("systemui", ignoreCase = true)) return@run true
-
-            // Fallback: Case-insensitive match for OEM packages (e.g. if mixed-case is sent)
+        val result = if (pkgStr.contains("systemui", ignoreCase = true)) {
+            true
+        } else {
             val lower = pkgStr.lowercase()
             SYSTEMUI_PACKAGES.contains(lower) ||
-                    (isSamsung && lower == SEC_SYSTEMUI_PACKAGE)
+                (isSamsung && lower == SEC_SYSTEMUI_PACKAGE)
         }
         systemUiPackageCache[pkgStr] = result
         return result

@@ -760,22 +760,13 @@ class FocusAccessibilityService : AccessibilityService() {
         val cached = launcherPackageCache[pkg]
         if (cached != null) return cached
 
-        val result = if (pkg == "android" ||
-            pkg == "com.miui.home" ||
-            pkg == "com.google.android.apps.nexuslauncher" ||
-            pkg == "com.sec.android.app.launcher"
-        ) {
-            true
-        } else {
-            val lower = pkg.lowercase()
-            lower == "android" ||
-                    lower == "com.miui.home" ||
-                    lower == "com.google.android.apps.nexuslauncher" ||
-                    lower == "com.sec.android.app.launcher" ||
-                    lower.contains("launcher") ||
-                    lower.endsWith(".home") ||
-                    lower.contains("home.ui")
-        }
+        val result = pkg.equals("android", ignoreCase = true) ||
+            pkg.equals("com.miui.home", ignoreCase = true) ||
+            pkg.equals("com.google.android.apps.nexuslauncher", ignoreCase = true) ||
+            pkg.equals("com.sec.android.app.launcher", ignoreCase = true) ||
+            pkg.contains("launcher", ignoreCase = true) ||
+            pkg.endsWith(".home", ignoreCase = true) ||
+            pkg.contains("home.ui", ignoreCase = true)
         launcherPackageCache[pkg] = result
         return result
     }
