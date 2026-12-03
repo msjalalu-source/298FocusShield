@@ -668,9 +668,7 @@ object RememberProtectionEngine {
 
         try {
             for (target in candidateTargets) {
-                if (target.id.startsWith("default_remember_target_") &&
-                    !isTargetEnabled(context.context, target.id, repository)
-                ) {
+                if (!isTargetEnabled(context.context, target.id, repository)) {
                     continue
                 }
                 // Condition 1: Package Name MATCH

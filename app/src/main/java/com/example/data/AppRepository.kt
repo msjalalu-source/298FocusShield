@@ -1114,6 +1114,12 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                 packageName = "com.miui.securitycenter",
                 eventType = "Type View Click",
                 id = "default_remember_target_20"
+            ),
+            com.example.service.safety.SavedProtectionTarget(
+                navigationPath = "Cleaner",
+                packageName = "com.miui.home",
+                eventType = "Type View Click",
+                id = "default_remember_target_21"
             )
         )
 

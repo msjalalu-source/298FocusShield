@@ -172,7 +172,7 @@ fun TargetDetailsDialog(
     onDismiss: () -> Unit,
     onDeleteRequest: ((SavedProtectionTarget) -> Unit)?
 ) {
-    val isPreset = target.id.startsWith("default_remember_target_")
+    val isPreset = true
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = CardDark, shape = RoundedCornerShape(14.dp),
         title = { Text(target.displayName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary) },

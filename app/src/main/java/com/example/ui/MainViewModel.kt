@@ -484,7 +484,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleRememberTarget(targetId: String, currentState: Boolean) {
-        if (!targetId.startsWith("default_remember_target_")) return
         viewModelScope.launch {
             val existing = uiState.value.unlockRequests.find {
                 it.targetType == "REMEMBER_TARGET_DISABLE" && it.targetKey == targetId

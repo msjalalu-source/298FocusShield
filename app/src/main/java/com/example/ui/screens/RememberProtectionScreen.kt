@@ -151,7 +151,7 @@ fun RememberProtectionScreen(
             items = rememberedTargets,
             key = { index, item -> "remember_target_${item.id.ifEmpty { index.toString() }}" }
         ) { _, target ->
-            val isPreset = target.id.startsWith("default_remember_target_")
+            val isPreset = true
             val isTargetEnabled = uiState.settingsMap["${AppRepository.KEY_REMEMBER_TARGET_ENABLED_PREFIX}${target.id}"] != "false"
             RememberTargetRow(
                 target = target,
@@ -205,7 +205,7 @@ fun RememberProtectionScreen(
     }
 
     focusedTargetForDetails?.let { target ->
-        val isPreset = target.id.startsWith("default_remember_target_")
+        val isPreset = true
         TargetDetailsDialog(
             target = target,
             onDismiss = {
