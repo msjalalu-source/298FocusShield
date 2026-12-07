@@ -968,6 +968,14 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                 }
             }
 
+            // One-time: switch all preset targets OFF (user-added targets are not touched)
+            if (getSetting(KEY_PRESETS_OFF_APPLIED) != "done") {
+                for (presetTarget in DEFAULT_REMEMBER_TARGETS) {
+                    setSetting("${KEY_REMEMBER_TARGET_ENABLED_PREFIX}${presetTarget.id}", "false")
+                }
+                setSetting(KEY_PRESETS_OFF_APPLIED, "done")
+            }
+
             if (updated) {
                 val encoded = com.example.service.safety.RememberProtectionEngine.encodeTargets(existingTargets)
                 setSetting(KEY_SAVED_PROTECTION_TARGET, encoded)
@@ -1156,6 +1164,7 @@ class AppRepository(private val appDao: AppDao, context: Context) {
         const val KEY_UNINSTALL_PROTECTION = "uninstall_protection"
         const val KEY_REMEMBER_PROTECTION_ENABLED = "remember_protection_enabled"
         const val KEY_REMEMBER_TARGET_ENABLED_PREFIX = "remember_target_enabled_"
+        const val KEY_PRESETS_OFF_APPLIED = "presets_off_applied"
         const val KEY_SAVED_PROTECTION_TARGET = "saved_protection_target"
         const val KEY_PROTECTION_ENABLED = "protection_enabled"
 
