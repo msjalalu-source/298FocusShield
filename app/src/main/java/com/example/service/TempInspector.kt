@@ -49,6 +49,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.service.safety.RememberProtectionEngine
+import com.example.service.safety.SavedProtectionTarget
 import com.example.ui.components.CommonItemDivider
 import com.example.ui.components.IconContainerBox
 import com.example.ui.components.standardSwitchColors
@@ -467,12 +469,63 @@ object TempInspector {
             }
 
             val tappedNode = if (root != null) findDeepestNodeAt(root, tapX, tapY) else null
+            val targetNode = if (tappedNode != null) (findNearestClickableNode(tappedNode) ?: tappedNode) else null
+            val targetPkg = targetNode?.packageName?.toString()?.trim().orEmpty()
+                .ifEmpty { tappedNode?.packageName?.toString()?.trim().orEmpty() }
+            val targetPath = extractTargetPath(targetNode, tappedNode)
             val formattedInfo = formatInspectionInfo(service, tappedNode)
 
-            showInfoCard(service, formattedInfo)
+            showInfoCard(service, formattedInfo, targetPkg, targetPath)
         } catch (t: Throwable) {
             showInfoCard(service, "No info (protected or empty screen)")
         }
+    }
+
+    private fun findNearestClickableNode(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isClickable) return node
+        var ancestor: AccessibilityNodeInfo? = try { node.parent } catch (_: Throwable) { null }
+        while (ancestor != null) {
+            if (ancestor.isClickable) return ancestor
+            ancestor = try { ancestor.parent } catch (_: Throwable) { null }
+        }
+        return null
+    }
+
+    private fun extractTargetPath(targetNode: AccessibilityNodeInfo?, tappedNode: AccessibilityNodeInfo?): String {
+        if (targetNode == null) return ""
+        val ownText = if (targetNode.isPassword) "" else targetNode.text?.toString()?.trim().orEmpty()
+        if (ownText.isNotEmpty()) return ownText
+        val ownDesc = targetNode.contentDescription?.toString()?.trim().orEmpty()
+        if (ownDesc.isNotEmpty()) return ownDesc
+
+        if (tappedNode != null && tappedNode != targetNode) {
+            val tappedText = if (tappedNode.isPassword) "" else tappedNode.text?.toString()?.trim().orEmpty()
+            if (tappedText.isNotEmpty()) return tappedText
+            val tappedDesc = tappedNode.contentDescription?.toString()?.trim().orEmpty()
+            if (tappedDesc.isNotEmpty()) return tappedDesc
+        }
+
+        return extractChildLabel(targetNode, 3)
+    }
+
+    private fun extractChildLabel(node: AccessibilityNodeInfo, depth: Int): String {
+        if (depth <= 0) return ""
+        val count = try { node.childCount } catch (_: Throwable) { 0 }
+        for (i in 0 until count) {
+            val child = try { node.getChild(i) } catch (_: Throwable) { null } ?: continue
+            try {
+                val t = if (child.isPassword) "" else child.text?.toString()?.trim().orEmpty()
+                if (t.isNotEmpty()) return t
+                val d = child.contentDescription?.toString()?.trim().orEmpty()
+                if (d.isNotEmpty()) return d
+                val nested = extractChildLabel(child, depth - 1)
+                if (nested.isNotEmpty()) return nested
+            } catch (_: Throwable) {
+            } finally {
+                try { child.recycle() } catch (_: Throwable) {}
+            }
+        }
+        return ""
     }
 
     private data class MatchedNode(
@@ -561,15 +614,7 @@ object TempInspector {
         sb.append("Bounds: [${rect.left}, ${rect.top} - ${rect.right}, ${rect.bottom}] (${rect.width()}x${rect.height()})\n\n")
 
         // 5. Nearest clickable ancestor (or node itself if clickable)
-        var clickableNode: AccessibilityNodeInfo? = if (node.isClickable) node else null
-        var ancestor: AccessibilityNodeInfo? = try { node.parent } catch (t: Throwable) { null }
-        while (clickableNode == null && ancestor != null) {
-            if (ancestor.isClickable) {
-                clickableNode = ancestor
-                break
-            }
-            ancestor = try { ancestor.parent } catch (t: Throwable) { null }
-        }
+        val clickableNode = findNearestClickableNode(node)
 
         sb.append("--- NEAREST CLICKABLE ---\n")
         if (clickableNode != null) {
@@ -611,7 +656,12 @@ object TempInspector {
         return if (str.length > 80) str.take(80) + "…" else str
     }
 
-    private fun showInfoCard(service: FocusAccessibilityService, content: String) {
+    private fun showInfoCard(
+        service: FocusAccessibilityService,
+        content: String,
+        targetPackage: String = "",
+        targetPath: String = ""
+    ) {
         try {
             val wm = service.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
 
@@ -666,7 +716,7 @@ object TempInspector {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ))
 
-                // Action buttons: Copy & Close
+                // Action buttons: Copy, Add Target & Close
                 val buttonRow = LinearLayout(service).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.END
@@ -695,6 +745,53 @@ object TempInspector {
                         marginEnd = dpToPx(service, 8)
                     }
                     addView(copyBtn, copyParams)
+
+                    val addTargetBtn = Button(service).apply {
+                        text = "ADD TARGET"
+                        textSize = 12f
+                        isSingleLine = true
+                        minWidth = 0
+                        minimumWidth = 0
+                        setPadding(dpToPx(service, 12), 0, dpToPx(service, 12), 0)
+                        setTextColor(0xFFFFFFFF.toInt())
+                        val addBg = GradientDrawable().apply {
+                            setColor(0xFF0284C7.toInt()) // Sky 600
+                            cornerRadius = dpToPx(service, 8).toFloat()
+                        }
+                        background = addBg
+                        setOnClickListener {
+                            try {
+                                val newTarget = SavedProtectionTarget(
+                                    navigationPath = targetPath,
+                                    packageName = targetPackage,
+                                    eventType = "Type View Click"
+                                )
+                                val err = RememberProtectionEngine.validateTarget(newTarget)
+                                if (err != null) {
+                                    Toast.makeText(service, err, Toast.LENGTH_SHORT).show()
+                                    return@setOnClickListener
+                                }
+                                val alreadyExists = RememberProtectionEngine.getSavedTargets(service).any {
+                                    it.trimmedPackageName.equals(newTarget.trimmedPackageName, ignoreCase = true) &&
+                                        it.trimmedNavigationPath.equals(newTarget.trimmedNavigationPath, ignoreCase = true)
+                                }
+                                if (alreadyExists) {
+                                    Toast.makeText(service, "আগেই আছে", Toast.LENGTH_SHORT).show()
+                                    return@setOnClickListener
+                                }
+                                if (RememberProtectionEngine.addTarget(service, newTarget)) {
+                                    Toast.makeText(service, "টার্গেট যোগ হয়েছে", Toast.LENGTH_SHORT).show()
+                                }
+                            } catch (_: Throwable) {}
+                        }
+                    }
+                    val addParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        dpToPx(service, 40)
+                    ).apply {
+                        marginEnd = dpToPx(service, 8)
+                    }
+                    addView(addTargetBtn, addParams)
 
                     val closeBtn = Button(service).apply {
                         text = "Close"
