@@ -895,6 +895,7 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                 raw.contains("default_remember_target_15") ||
                 raw.contains("default_remember_target_16") ||
                 raw.contains("default_remember_target_17") ||
+                raw.contains("default_remember_target_21") ||
                 (raw.contains("Parental controls") && raw.contains("com.miui.home")) ||
                 (raw.contains("Digital Wellbeing & parental controls") && raw.contains("com.android.settings"))) {
                 updated = true
@@ -1122,12 +1123,6 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                 packageName = "com.miui.securitycenter",
                 eventType = "Type View Click",
                 id = "default_remember_target_20"
-            ),
-            com.example.service.safety.SavedProtectionTarget(
-                navigationPath = "Cleaner",
-                packageName = "com.miui.home",
-                eventType = "Type View Click",
-                id = "default_remember_target_21"
             )
         )
 

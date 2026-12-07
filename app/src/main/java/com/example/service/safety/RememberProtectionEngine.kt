@@ -108,6 +108,9 @@ object RememberProtectionEngine {
         return id == "default_remember_target_15" ||
             id == "default_remember_target_16" ||
             id == "default_remember_target_17" ||
+            id == "default_remember_target_21" ||
+            (cleanPkg.equals("com.miui.home", ignoreCase = true) &&
+                cleanPath.equals("Cleaner", ignoreCase = true)) ||
             (cleanPkg.equals("com.miui.home", ignoreCase = true) &&
                 cleanPath.equals("Parental controls", ignoreCase = true)) ||
             (cleanPkg.equals("com.android.settings", ignoreCase = true) &&
