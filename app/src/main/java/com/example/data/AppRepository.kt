@@ -891,21 +891,9 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                     it.navigationPath
                 )
             }
-            if (removedLegacy ||
-                raw.contains("default_remember_target_15") ||
-                raw.contains("default_remember_target_16") ||
-                raw.contains("default_remember_target_17") ||
-                raw.contains("default_remember_target_21") ||
-                (raw.contains("Parental controls") && raw.contains("com.miui.home")) ||
-                (raw.contains("Digital Wellbeing & parental controls") && raw.contains("com.android.settings"))) {
+            if (removedLegacy) {
                 updated = true
             }
-
-            try {
-                appDao.deleteUnlockRequestsByTargetKeyOrType("default_remember_target_15", "")
-                appDao.deleteUnlockRequestsByTargetKeyOrType("default_remember_target_16", "")
-                appDao.deleteUnlockRequestsByTargetKeyOrType("default_remember_target_17", "")
-            } catch (_: Exception) {}
 
             try {
                 val stdPrefs = context.getSharedPreferences(context.packageName + "_preferences", Context.MODE_PRIVATE)
