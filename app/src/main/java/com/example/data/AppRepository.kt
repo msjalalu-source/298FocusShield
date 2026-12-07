@@ -891,9 +891,19 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                     it.navigationPath
                 )
             }
-            if (removedLegacy) {
+            val validDefaultIds = DEFAULT_REMEMBER_TARGETS.map { it.id }.toSet()
+            val removedStale = existingTargets.removeAll {
+                it.id.startsWith("default_remember_target_") && it.id !in validDefaultIds
+            }
+            if (removedLegacy || removedStale) {
                 updated = true
             }
+
+            try {
+                for (staleId in listOf("default_remember_target_13", "default_remember_target_18", "default_remember_target_19")) {
+                    appDao.deleteUnlockRequestsByTargetKeyOrType(staleId, "")
+                }
+            } catch (_: Exception) {}
 
             try {
                 val stdPrefs = context.getSharedPreferences(context.packageName + "_preferences", Context.MODE_PRIVATE)
@@ -1083,28 +1093,10 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                 id = "default_remember_target_12"
             ),
             com.example.service.safety.SavedProtectionTarget(
-                navigationPath = "Battery",
-                packageName = "com.miui.securitycenter",
-                eventType = "TYPE_VIEW_CLICKED",
-                id = "default_remember_target_13"
-            ),
-            com.example.service.safety.SavedProtectionTarget(
                 navigationPath = "DNS",
                 packageName = "com.android.settings",
                 eventType = "TYPE_VIEW_CLICKED",
                 id = "default_remember_target_14"
-            ),
-            com.example.service.safety.SavedProtectionTarget(
-                navigationPath = "Edit",
-                packageName = "com.android.systemui",
-                eventType = "Type View Click",
-                id = "default_remember_target_18"
-            ),
-            com.example.service.safety.SavedProtectionTarget(
-                navigationPath = "Prevent rarely used apps from starting automatically",
-                packageName = "com.miui.cleaner",
-                eventType = "Type View Click",
-                id = "default_remember_target_19"
             ),
             com.example.service.safety.SavedProtectionTarget(
                 navigationPath = "Uninstall",

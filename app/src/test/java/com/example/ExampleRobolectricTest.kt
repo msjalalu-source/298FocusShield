@@ -204,14 +204,13 @@ class ExampleRobolectricTest {
             eventType = "Blank",
             id = "user_custom_uninstall"
         )
-        val userDuplicateFor19 = com.example.service.safety.SavedProtectionTarget(
-            navigationPath = "prevent rarely used apps from starting automatically",
+        val stale19 = com.example.service.safety.SavedProtectionTarget(
+            navigationPath = "Prevent rarely used apps from starting automatically",
             packageName = "com.miui.cleaner",
-            eventType = "Blank",
-            id = "user_dup_19"
+            eventType = "Type View Click",
+            id = "default_remember_target_19"
         )
-        val preset19 = AppRepository.DEFAULT_REMEMBER_TARGETS.first { it.id == "default_remember_target_19" }
-        val seeded = listOf(userMatchFor20, userDuplicateFor19, preset19)
+        val seeded = listOf(userMatchFor20, stale19)
         repository.setSetting(
             AppRepository.KEY_SAVED_PROTECTION_TARGET,
             com.example.service.safety.RememberProtectionEngine.encodeTargets(seeded)
@@ -227,8 +226,7 @@ class ExampleRobolectricTest {
         assertEquals("Uninstall", converted20!!.navigationPath)
         assertEquals("Type View Click", converted20.eventType)
         assertFalse(targets.any { it.id == "user_custom_uninstall" })
-        assertFalse(targets.any { it.id == "user_dup_19" })
-        assertEquals(1, targets.count { it.id == "default_remember_target_19" })
+        assertFalse(targets.any { it.id == "default_remember_target_19" })
     }
 }
 
