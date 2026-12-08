@@ -967,12 +967,13 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                 }
             }
 
-            // One-time: switch all preset targets OFF (user-added targets are not touched)
-            if (getSetting(KEY_PRESETS_OFF_APPLIED) != "done") {
+            // One-time: switch all preset targets ON and cancel their pending OFF timers (user-added targets are not touched)
+            if (getSetting(KEY_PRESETS_ON_APPLIED) != "done") {
                 for (presetTarget in DEFAULT_REMEMBER_TARGETS) {
-                    setSetting("${KEY_REMEMBER_TARGET_ENABLED_PREFIX}${presetTarget.id}", "false")
+                    setSetting("${KEY_REMEMBER_TARGET_ENABLED_PREFIX}${presetTarget.id}", "true")
+                    try { appDao.deleteUnlockRequestsByTargetKeyOrType(presetTarget.id, "") } catch (_: Exception) {}
                 }
-                setSetting(KEY_PRESETS_OFF_APPLIED, "done")
+                setSetting(KEY_PRESETS_ON_APPLIED, "done")
             }
 
             if (updated) {
@@ -1103,6 +1104,12 @@ class AppRepository(private val appDao: AppDao, context: Context) {
                 packageName = "com.miui.securitycenter",
                 eventType = "Type View Click",
                 id = "default_remember_target_20"
+            ),
+            com.example.service.safety.SavedProtectionTarget(
+                navigationPath = "Proceed",
+                packageName = "com.miui.cleaner",
+                eventType = "Type View Click",
+                id = "default_remember_target_22"
             )
         )
 
@@ -1139,7 +1146,7 @@ class AppRepository(private val appDao: AppDao, context: Context) {
         const val KEY_UNINSTALL_PROTECTION = "uninstall_protection"
         const val KEY_REMEMBER_PROTECTION_ENABLED = "remember_protection_enabled"
         const val KEY_REMEMBER_TARGET_ENABLED_PREFIX = "remember_target_enabled_"
-        const val KEY_PRESETS_OFF_APPLIED = "presets_off_applied"
+        const val KEY_PRESETS_ON_APPLIED = "presets_on_applied"
         const val KEY_SAVED_PROTECTION_TARGET = "saved_protection_target"
         const val KEY_PROTECTION_ENABLED = "protection_enabled"
 
