@@ -242,6 +242,10 @@ fun HomeScreen(
                 }
             }
 
+            item(key = "water_reminder") {
+                com.example.service.WaterReminder.SwitchRow()
+            }
+
             // 4. System & Permissions Section
             item(key = "system_permissions_section") {
                 Column(

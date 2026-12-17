@@ -70,6 +70,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
             return
         }
 
+        WaterReminder.ensure(appContext)
+
         // STEP 2: Debounced/Gated background sync - Prevent redundant Room DB queries on duplicate unlock/screen events
         val shouldSync = !hasPerformedUnlockedBackgroundSync.getAndSet(true) || (now - lastBackgroundSyncTimeMs > 60_000L)
         if (!shouldSync) {
