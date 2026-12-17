@@ -146,16 +146,21 @@ class RememberProtectionHandler(
                         else -> {
                             ctx.performBackAction()
                             cancelPending()
-                            val delayedHome = Runnable {
-                                pendingDelayedHomeRunnable = null
-                                try {
-                                    ctx.performHomeAction(packageName)
-                                } catch (_: Throwable) {
-                                    // ignored intentionally
+                            val secondBack = Runnable {
+                                ctx.performBackAction()
+                                val delayedHome = Runnable {
+                                    pendingDelayedHomeRunnable = null
+                                    try {
+                                        ctx.performHomeAction(packageName)
+                                    } catch (_: Throwable) {
+                                        // ignored intentionally
+                                    }
                                 }
+                                pendingDelayedHomeRunnable = delayedHome
+                                mainHandler.postDelayed(delayedHome, 150L)
                             }
-                            pendingDelayedHomeRunnable = delayedHome
-                            mainHandler.postDelayed(delayedHome, 150L)
+                            pendingDelayedHomeRunnable = secondBack
+                            mainHandler.postDelayed(secondBack, 250L)
                         }
                     }
                     true
