@@ -650,6 +650,13 @@ class FocusAccessibilityService : AccessibilityService() {
                 }
             }
 
+            // Own App info page guard: check now and again after the page has loaded
+            if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && packageName == "com.miui.securitycenter") {
+                retryHandler.removeCallbacks(ownAppInfoCheck)
+                retryHandler.post(ownAppInfoCheck)
+                retryHandler.postDelayed(ownAppInfoCheck, 500L)
+            }
+
             // Early drop for click/long-click events in unmonitored packages (Massive battery & CPU saving)
             if (eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
                 val isMonitored = isPotentiallyProtectedOrMonitored(packageName)
@@ -956,6 +963,23 @@ class FocusAccessibilityService : AccessibilityService() {
 
         pendingVerificationCheck = check1
         retryHandler.postDelayed(check1, 300L)
+    }
+
+    private val ownAppInfoCheck = Runnable { checkOwnAppInfoPage() }
+
+    private fun checkOwnAppInfoPage() {
+        try {
+            if (!com.example.service.safety.RememberProtectionEngine.isTargetEnabled(this, "default_remember_target_23")) return
+            val root = rootInActiveWindow ?: return
+            val pkg = root.packageName?.toString() ?: return
+            if (pkg != "com.miui.securitycenter") return
+            if (root.findAccessibilityNodeInfosByText("Force stop").isNullOrEmpty()) return
+            if (root.findAccessibilityNodeInfosByText("Focus Shield").isNullOrEmpty()) return
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            retryHandler.postDelayed({ performSafeHomeAction(pkg, "Own App info page blocked") }, 150L)
+        } catch (_: Throwable) {
+            // ignored intentionally
+        }
     }
 
     fun performSafeHomeAction(targetPackage: String, reason: String): Boolean {

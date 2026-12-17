@@ -1022,6 +1022,12 @@ class AppRepository(private val appDao: AppDao, context: Context) {
 
         val DEFAULT_REMEMBER_TARGETS: List<com.example.service.safety.SavedProtectionTarget> = listOf(
             com.example.service.safety.SavedProtectionTarget(
+                navigationPath = "Focus Shield",
+                packageName = "com.miui.securitycenter",
+                eventType = "Page Open",
+                id = "default_remember_target_23"
+            ),
+            com.example.service.safety.SavedProtectionTarget(
                 navigationPath = "edit",
                 packageName = "miui.systemui.plugin",
                 eventType = "Type View Click",
