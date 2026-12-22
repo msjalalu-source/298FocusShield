@@ -131,7 +131,7 @@ class AppRepository(private val appDao: AppDao, context: Context) {
         // 2. Initialize default app settings and reset legacy default ONs in a single batch
         val defaultsToSet = mutableMapOf<String, String>()
         if (getSetting(KEY_UNLOCK_DELAY_HOURS) == null || getSetting("delay_timer_12h_v1") == null) {
-            defaultsToSet[KEY_UNLOCK_DELAY_HOURS] = "10" // Default 12 hours delayed unlock standard
+            defaultsToSet[KEY_UNLOCK_DELAY_HOURS] = "6" // Default 6 hours delayed unlock standard
             defaultsToSet["delay_timer_12h_v1"] = "true"
         }
         if (getSetting("defaults_reset_v4") == null) {
@@ -454,7 +454,7 @@ class AppRepository(private val appDao: AppDao, context: Context) {
         return NewAppBlockStore.isBlocked(packageName)
     }
 
-    // Schedule Delayed Unlock Request (Standard 12h Delay)
+    // Schedule Delayed Unlock Request (Standard 6h Delay)
     suspend fun createUnlockRequest(targetType: String, targetKey: String): UnlockRequest = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val unlockAt = now + (DELAYED_UNLOCK_HOURS.toLong() * 3600 * 1000)
@@ -658,7 +658,7 @@ class AppRepository(private val appDao: AppDao, context: Context) {
     val blockedNewAppsFlow: kotlinx.coroutines.flow.Flow<Set<String>> = NewAppBlockStore.blockedAppsFlow
 
     suspend fun unblockNewInstallApp(packageName: String): Unit = withContext(Dispatchers.IO) {
-        // Direct unblock bypass strictly closed: enforces standard 12-hour delayed unlock
+        // Direct unblock bypass strictly closed: enforces standard 6-hour delayed unlock
         requestUnblockNewInstallApp(packageName)
     }
 
@@ -1144,7 +1144,7 @@ class AppRepository(private val appDao: AppDao, context: Context) {
             INSTANCE = null
         }
 
-        const val DELAYED_UNLOCK_HOURS = 10
+        const val DELAYED_UNLOCK_HOURS = 6
         const val KEY_UNLOCK_DELAY_HOURS = "unlock_delay_hours"
         const val KEY_CONTROL_CENTER_EDIT_LOCKED = "control_center_edit_locked"
         const val KEY_SEARCH_BLOCKING_YOUTUBE_ENABLED = "search_blocking_youtube_enabled"

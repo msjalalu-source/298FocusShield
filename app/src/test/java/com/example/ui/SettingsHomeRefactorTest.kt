@@ -60,7 +60,7 @@ class SettingsHomeRefactorTest {
         // Verify request created with fixed 10 hours
         assertEquals("NEW_INSTALL_APP_BLOCK", request.targetType)
         assertEquals(AppRepository.KEY_NEW_INSTALL_APP_BLOCKED, request.targetKey)
-        assertEquals(10, request.unlockDurationHours)
+        assertEquals(6, request.unlockDurationHours)
         assertEquals("PENDING", request.status)
 
         // During the 10-hour period, protection setting MUST remain "true"
@@ -97,7 +97,7 @@ class SettingsHomeRefactorTest {
 
             // 2. Request 10-hour unlock
             val req = repository.createUnlockRequest(targetType, key)
-            assertEquals("Unlock duration must be 10 hours for $targetType", 10, req.unlockDurationHours)
+            assertEquals("Unlock duration must be 6 hours for $targetType", 6, req.unlockDurationHours)
             assertEquals("PENDING", req.status)
 
             // 3. Verify feature is still enabled during countdown
@@ -121,7 +121,7 @@ class SettingsHomeRefactorTest {
 
         assertEquals("REMEMBER_TARGET_DELETE", req.targetType)
         assertEquals(targetId, req.targetKey)
-        assertEquals(10, req.unlockDurationHours)
+        assertEquals(6, req.unlockDurationHours)
         assertEquals("PENDING", req.status)
     }
 
@@ -138,7 +138,7 @@ class SettingsHomeRefactorTest {
 
         // Disabling YouTube requires 10-hour delayed unlock
         val ytUnlock = repository.createUnlockRequest("SEARCH_BLOCKING_YOUTUBE", AppRepository.KEY_SEARCH_BLOCKING_YOUTUBE_ENABLED)
-        assertEquals(10, ytUnlock.unlockDurationHours)
+        assertEquals(6, ytUnlock.unlockDurationHours)
         assertEquals("true", repository.getSetting(AppRepository.KEY_SEARCH_BLOCKING_YOUTUBE_ENABLED))
 
         // Timer completes for YouTube

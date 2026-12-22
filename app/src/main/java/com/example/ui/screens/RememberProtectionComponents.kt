@@ -72,7 +72,7 @@ fun RememberTargetRow(
                         modifier = Modifier.testTag("toggle_remember_target_${target.id}")
                     )
                 } else if (pendingDeleteReq != null) {
-                    InlineUnlockTimer(pendingDeleteReq.unlockAtTime, { onCancelDelete(pendingDeleteReq.id) }, onTimerExpired, "10h")
+                    InlineUnlockTimer(pendingDeleteReq.unlockAtTime, { onCancelDelete(pendingDeleteReq.id) }, onTimerExpired, "6h")
                 } else {
                     IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp).testTag("delete_path_button_${target.id}")) {
                         Icon(Icons.Default.DeleteOutline, "Delete", tint = Color(0xFFEF4444).copy(alpha = 0.85f), modifier = Modifier.size(17.dp))
@@ -81,7 +81,7 @@ fun RememberTargetRow(
             }
             if (isPreset && pendingDisableReq != null) {
                 Spacer(Modifier.height(6.dp))
-                InlineUnlockTimer(pendingDisableReq.unlockAtTime, { onCancelDisable(pendingDisableReq.id) }, onTimerExpired, "10h")
+                InlineUnlockTimer(pendingDisableReq.unlockAtTime, { onCancelDisable(pendingDisableReq.id) }, onTimerExpired, "6h")
             }
         }
     }

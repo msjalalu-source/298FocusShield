@@ -87,7 +87,7 @@ fun NewInstallAppBlockScreen(
                             Text(
                                 text = when {
                                     !isNewInstallAppBlocked -> "Automatic blocking is disabled"
-                                    pendingFeatureUnlockReq != null -> "Deactivation countdown in progress (10h)"
+                                    pendingFeatureUnlockReq != null -> "Deactivation countdown in progress (6h)"
                                     else -> "Automatically locks newly installed apps"
                                 },
                                 fontSize = 12.sp,

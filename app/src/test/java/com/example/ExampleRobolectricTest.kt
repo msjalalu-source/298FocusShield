@@ -45,7 +45,7 @@ class ExampleRobolectricTest {
     @Test
     fun testDefaultsInitialization() = runBlocking {
         repository.initializeDefaultsIfEmpty()
-        assertEquals("10", repository.getSetting(AppRepository.KEY_UNLOCK_DELAY_HOURS))
+        assertEquals("6", repository.getSetting(AppRepository.KEY_UNLOCK_DELAY_HOURS))
         assertEquals("false", repository.getSetting(AppRepository.KEY_CONTROL_CENTER_EDIT_LOCKED))
     }
 
@@ -92,7 +92,7 @@ class ExampleRobolectricTest {
         val pendingList = database.appDao().getPendingUnlockRequests()
         val unlockReq = pendingList.find { it.targetType == "NEW_INSTALL_APP" && it.targetKey == testPkg }
         assertNotNull("Delayed unlock request must be created for NEW_INSTALL_APP", unlockReq)
-        assertEquals(10, unlockReq!!.unlockDurationHours)
+        assertEquals(6, unlockReq!!.unlockDurationHours)
 
         // Simulate 10 hours passing
         database.appDao().updateUnlockRequest(unlockReq.copy(unlockAtTime = System.currentTimeMillis() - 1000))

@@ -135,7 +135,7 @@ fun AddTargetDialog(
 }
 
 /**
- * Dialog for confirming deletion of a target with 12-hour delayed unlock.
+ * Dialog for confirming deletion of a target with 6-hour delayed unlock.
  */
 @Composable
 fun DeleteTargetDialog(
@@ -148,7 +148,7 @@ fun DeleteTargetDialog(
         title = { Text(stringResource(R.string.title_delete_target_12h_unlock), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Deleting \"${target.displayName}\" (${target.packageName}) requires a 12-hour delayed unlock.", fontSize = 13.sp, color = TextSecondary)
+                Text("Deleting \"${target.displayName}\" (${target.packageName}) requires a 6-hour delayed unlock.", fontSize = 13.sp, color = TextSecondary)
                 Text(stringResource(R.string.msg_delete_target_timer_info), fontSize = 12.sp, color = TextMuted)
             }
         },

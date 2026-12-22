@@ -304,7 +304,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.targetType == "UNINSTALL_PROTECTION" || it.targetKey == AppRepository.KEY_UNINSTALL_PROTECTION
             }
             if (currentState) {
-                // Disabling requires standard 12-hour delayed unlock
+                // Disabling requires standard 6-hour delayed unlock
                 if (existing == null) {
                     repository.createUnlockRequest("UNINSTALL_PROTECTION", AppRepository.KEY_UNINSTALL_PROTECTION)
                 }
@@ -405,7 +405,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 (it.targetType == "SEARCH_KEYWORD" || it.targetType == "BLOCKED_KEYWORD") && it.targetKey == targetKey
             }
             if (currentState) {
-                // Disabling keyword requires 12-hour delayed unlock
+                // Disabling keyword requires 6-hour delayed unlock
                 if (existing == null) {
                     repository.createUnlockRequest("SEARCH_KEYWORD", targetKey)
                 }
@@ -448,8 +448,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDelayHours() {
         viewModelScope.launch {
-            // Strictly enforce 12 hours standard for delayed unlock
-            repository.setSetting(AppRepository.KEY_UNLOCK_DELAY_HOURS, "10")
+            // Strictly enforce 6 hours standard for delayed unlock
+            repository.setSetting(AppRepository.KEY_UNLOCK_DELAY_HOURS, "6")
         }
     }
 
